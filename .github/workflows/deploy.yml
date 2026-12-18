@@ -1,4 +1,4 @@
-name: CI & Deploy Pages
+name: Deploy Pages
 
 on:
   push:
@@ -22,8 +22,8 @@ jobs:
       run:
         working-directory: app
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v5
         with:
           node-version: 20
           cache: npm
@@ -51,7 +51,7 @@ jobs:
           }));
           console.log("Coverage badge:", pct + "%");
           '
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: coverage-badge
           path: app/badges/coverage.json
@@ -63,19 +63,19 @@ jobs:
       run:
         working-directory: app
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v5
         with:
           node-version: 20
           cache: npm
           cache-dependency-path: app/package-lock.json
       - run: npm ci
       - run: npm run build
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v7
         with:
           name: coverage-badge
           path: app/dist/badges
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: app/dist
 
@@ -89,11 +89,11 @@ jobs:
     steps:
       - name: Deploy to GitHub Pages
         id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
         continue-on-error: true
       - name: Wait for artifact indexing
         if: steps.deployment.outcome == 'failure'
         run: sleep 20
       - name: Deploy to GitHub Pages (retry)
         if: steps.deployment.outcome == 'failure'
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
