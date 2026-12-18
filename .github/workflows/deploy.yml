@@ -3,7 +3,15 @@ name: Deploy Pages
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - 'README.md'
+      - 'img/**'
+      - 'LICENSE'
   pull_request:
+    paths-ignore:
+      - 'README.md'
+      - 'img/**'
+      - 'LICENSE'
   workflow_dispatch:
 
 permissions:

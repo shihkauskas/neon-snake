@@ -25,7 +25,9 @@ CI/CD построен на GitHub Actions (`.github/workflows/deploy.yml`) и �
 | **build** | `npm ci` → `npm run build`. Забирает артефакт с бейджем и кладёт его в `dist/badges/`, затем упаковывает `app/dist` в Pages-артефакт (`github-pages`). |
 | **deploy** | Публикует артефакт в GitHub Pages через `actions/deploy-pages@v5`. Выполняется только на `main` при `push` (PR-ы до деплоя не доходят). Есть одна повторная попытка на случай задержки индексации артефакта. |
 
-**Триггеры:** `push` в `main`, любой `pull_request`, ручной запуск (`workflow_dispatch`).
+**Триггеры:** `push` в `main`, `pull_request`, ручной запуск (`workflow_dispatch`).
+
+Пайплайн не запускается, если в пуше или PR изменены **только** файлы, не влияющие на приложение: `README.md`, `img/**`, `LICENSE`. Это настроено через `paths-ignore` в `.github/workflows/deploy.yml` — правки документации и скриншотов не гоняют тесты и не передеплоивают Pages. Если вместе с README изменён код в `app/` — пайплайн отработает полностью. Ручной запуск (`workflow_dispatch`) доступен всегда, независимо от того, какие файлы менялись.
 
 **Как устроено покрытие:** Vitest (`v8`) пишет `json-summary` в `coverage/coverage-summary.json`. Шаг пайплайна превращает его в `badges/coverage.json` — статический JSON, который `shields.io/endpoint` читает прямо с Pages. Никаких внешних сервисов и токенов. Порог покрытия — 90% по всем метрикам (`lines`, `functions`, `branches`, `statements`), зашит в `vitest.config.ts`.
 
