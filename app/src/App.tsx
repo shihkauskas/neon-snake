@@ -1,12 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  GRID, CELL, BONUS_DURATION_MS, BONUS_COLORS,
-  type Point, type Dir, type Bonus, type Timers,
+  GRID, CELL, BONUS_COLORS,
+  type Point, type Dir, type Bonus,
   nextHead, isWallCollision, wrapPoint, isSelfCollision,
   isOppositeDir, isBonusCollision, applyBonus, currentStepMs,
   randomFreeCell, shouldSpawnBonus, pickBonusType,
 } from './game';
-import { marked } from 'marked';
 
 const KEY_MAP: Record<string, Dir> = {
   ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right',
@@ -20,9 +19,6 @@ export default function App() {
   const [running, setRunning] = useState(false);
   const [gameOver, setGameOver] = useState(false);
   const [timers, setTimers] = useState({ slow: 0, speed: 0, wallpass: 0 });
-  const [showReadme, setShowReadme] = useState(false);
-  const [readmeContent, setReadmeContent] = useState<string | null>(null);
-  const [readmeLoading, setReadmeLoading] = useState(false);
 
   const snakeRef = useRef<Point[]>([{ x: 10, y: 10 }]);
   const dirRef = useRef<Dir>('right');
@@ -47,30 +43,7 @@ export default function App() {
     setTimers({ slow: 0, speed: 0, wallpass: 0 });
     setRunning(true);
   };
-  const openReadme = async () => {
-  setShowReadme(true);
-  if (readmeContent !== null) return;
-  setReadmeLoading(true);
-  try {
-    const res = await fetch('/README.md');
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    setReadmeContent(await res.text());
-  } catch (e) {
-    setReadmeContent(
-      `Не удалось загрузить README.md\n\n${e instanceof Error ? e.message : String(e)}`
-    );
-  } finally {
-    setReadmeLoading(false);
-  }
-};
-  useEffect(() => {
-  if (!showReadme) return;
-  const onKey = (e: KeyboardEvent) => {
-    if (e.key === 'Escape') setShowReadme(false);
-  };
-  window.addEventListener('keydown', onKey);
-  return () => window.removeEventListener('keydown', onKey);
-}, [showReadme]);
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const nd = KEY_MAP[e.key];
@@ -265,7 +238,7 @@ export default function App() {
       <div className="byline">by ivan</div>
       <div className="hud">
         <span>Score: {score}</span>
-        <span>Len: {snakeRef.current.length}</span>
+        <span>Len: {score + 1}</span>
       </div>
       <div className="hud effects">
         {timers.slow > 0     && <span className="slow">SLOW {timers.slow}s</span>}
@@ -277,30 +250,9 @@ export default function App() {
         {gameOver && <div className="over">GAME OVER</div>}
       </div>
       <button onClick={reset}>{running ? 'Restart' : gameOver ? 'Play again' : 'Start'}</button>
-      <button onClick={openReadme}>README</button>
       <div className="hint">
         WASD / ← ↑ → ↓ · ◆ slow ▲ fast ⬢ pass · build {import.meta.env.VITE_COMMIT_SHA ?? 'dev'}
       </div>
-
-{showReadme && (
-  <div className="readme-modal" onClick={() => setShowReadme(false)}>
-    <div className="readme-content" onClick={(e) => e.stopPropagation()}>
-      <button
-        className="readme-close"
-        onClick={() => setShowReadme(false)}
-        aria-label="Close"
-      >
-        ×
-      </button>
-      {readmeLoading
-        ? <div className="readme-loading">Loading…</div>
-        : <div
-            className="readme-md"
-            dangerouslySetInnerHTML={{ __html: marked.parse(readmeContent ?? '') as string }}
-          />}     
-    </div>
-  </div>
-)}
     </div>
   );
 }
