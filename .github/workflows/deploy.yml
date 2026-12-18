@@ -16,7 +16,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  build:
+  test:
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -31,9 +31,51 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run test:coverage
+      - name: Generate coverage badge JSON
+        run: |
+          node -e '
+          const fs = require("fs");
+          const summary = JSON.parse(fs.readFileSync("coverage/coverage-summary.json", "utf8"));
+          const pct = Math.round(summary.total.lines.pct);
+          const color = pct >= 90 ? "brightgreen"
+                      : pct >= 80 ? "green"
+                      : pct >= 70 ? "yellowgreen"
+                      : pct >= 60 ? "yellow"
+                      : "red";
+          fs.mkdirSync("badges", { recursive: true });
+          fs.writeFileSync("badges/coverage.json", JSON.stringify({
+            schemaVersion: 1,
+            label: "coverage",
+            message: pct + "%",
+            color
+          }));
+          console.log("Coverage badge:", pct + "%");
+          '
+      - uses: actions/upload-artifact@v4
+        with:
+          name: coverage-badge
+          path: app/badges/coverage.json
+
+  build:
+    needs: test
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm ci
       - run: npm run build
-      - name: Upload GitHub Pages artifact
-        uses: actions/upload-pages-artifact@v3
+      - uses: actions/download-artifact@v4
+        with:
+          name: coverage-badge
+          path: app/dist/badges
+      - uses: actions/upload-pages-artifact@v3
         with:
           path: app/dist
 
@@ -49,12 +91,9 @@ jobs:
         id: deployment
         uses: actions/deploy-pages@v4
         continue-on-error: true
-
-      - name: Retry deploy (artifact indexing delay)
+      - name: Wait for artifact indexing
         if: steps.deployment.outcome == 'failure'
         run: sleep 20
-
       - name: Deploy to GitHub Pages (retry)
-        id: deployment_retry
         if: steps.deployment.outcome == 'failure'
         uses: actions/deploy-pages@v4
