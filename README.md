@@ -13,6 +13,8 @@
 ![Vitest](https://img.shields.io/badge/vitest-2.1.9-6e9f18?logo=vitest&logoColor=white)
 ![jsdom](https://img.shields.io/badge/jsdom-25.0.1-gray?logo=javascript&logoColor=white)
 
+![Neon Snake](img/page.png)
+
 ## Pipeline
 
 CI/CD построен на GitHub Actions (`.github/workflows/deploy.yml`) и состоит из трёх последовательных стадий:

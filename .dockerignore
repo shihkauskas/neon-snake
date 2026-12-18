@@ -1,0 +1,9 @@
+.git
+.github
+img
+app/node_modules
+app/dist
+app/coverage
+README.md
+LICENSE
+.dockerignore
