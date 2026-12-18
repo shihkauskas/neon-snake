@@ -1,4 +1,4 @@
-### Demo stand GitOps
+### Demo stand Devops
 
 🚀 **[Live demo →](https://shihkauskas.github.io/neon-snake/)**
 
