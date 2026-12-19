@@ -1,4 +1,4 @@
-name: CI & Deploy Pages
+name: DevOps Lab
 
 on:
   push:
@@ -200,7 +200,3 @@ jobs:
         with:
           generate_release_notes: true
           make_latest: true
-          body: |
-            ## Docker image
-            Docker image: ghcr.io/${{ github.repository }}:${{ steps.version.outputs.version }}
-            Tags: ${{ steps.meta.outputs.tags }}
