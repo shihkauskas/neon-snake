@@ -1,4 +1,4 @@
-name: Deploy Pages
+name: CI & Deploy Pages
 
 on:
   push:
@@ -94,6 +94,8 @@ jobs:
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
+    outputs:
+      page_url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - name: Deploy to GitHub Pages
         id: deployment
@@ -103,5 +105,63 @@ jobs:
         if: steps.deployment.outcome == 'failure'
         run: sleep 20
       - name: Deploy to GitHub Pages (retry)
+        id: deployment_retry
         if: steps.deployment.outcome == 'failure'
         uses: actions/deploy-pages@v5
+      - name: Resolve page URL
+        id: url
+        run: |
+          if [ -n "${{ steps.deployment.outputs.page_url }}" ]; then
+            echo "page_url=${{ steps.deployment.outputs.page_url }}" >> "$GITHUB_OUTPUT"
+          else
+            echo "page_url=${{ steps.deployment_retry.outputs.page_url }}" >> "$GITHUB_OUTPUT"
+          fi
+
+  smoke:
+    needs: [deploy, test]
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Smoke test Pages (retry up to 5 times)
+        id: smoke
+        env:
+          PAGE_URL: ${{ needs.deploy.outputs.page_url }}
+        run: |
+          set -e
+          url="${PAGE_URL%/}/"
+          echo "Target: $url"
+
+          for attempt in 1 2 3 4 5; do
+            echo "--- attempt $attempt ---"
+            code=$(curl -sS -o /tmp/page.html -w "%{http_code}" "$url" || true)
+            echo "HTTP $code"
+            if [ "$code" = "200" ] && grep -q "<title>Neon Snake</title>" /tmp/page.html; then
+              echo "Smoke OK on attempt $attempt"
+              exit 0
+            fi
+            sleep 5
+          done
+
+          echo "Smoke failed after 5 attempts"
+          echo "----- last response -----"
+          cat /tmp/page.html || true
+          exit 1
+
+      - name: Smoke test coverage badge
+        env:
+          PAGE_URL: ${{ needs.deploy.outputs.page_url }}
+        run: |
+          set -e
+          url="${PAGE_URL%/}/badges/coverage.json"
+          echo "Target: $url"
+          curl -fsS "$url" | tee /tmp/coverage.json
+          # валидируем что это валидный JSON с полем message
+          node -e '
+            const fs = require("fs");
+            const j = JSON.parse(fs.readFileSync("/tmp/coverage.json", "utf8"));
+            if (!j.message || !j.color) {
+              console.error("Invalid badge JSON:", j);
+              process.exit(1);
+            }
+            console.log("Badge OK:", j.message, j.color);
+          '
