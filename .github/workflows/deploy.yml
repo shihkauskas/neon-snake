@@ -3,6 +3,7 @@ name: CI & Deploy Pages
 on:
   push:
     branches: [main]
+    tags: ['v*.*.*']
     paths-ignore:
       - 'README.md'
       - 'img/**'
@@ -20,7 +21,7 @@ permissions:
   id-token: write
 
 concurrency:
-  group: pages
+  group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -83,7 +84,9 @@ jobs:
         with:
           name: coverage-badge
           path: app/dist/badges
-      - uses: actions/upload-pages-artifact@v5
+      - name: Upload Pages artifact
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+        uses: actions/upload-pages-artifact@v5
         with:
           path: app/dist
 
@@ -95,7 +98,7 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     outputs:
-      page_url: ${{ steps.deployment.outputs.page_url }}
+      page_url: ${{ steps.url.outputs.page_url }}
     steps:
       - name: Deploy to GitHub Pages
         id: deployment
@@ -123,14 +126,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Smoke test Pages (retry up to 5 times)
-        id: smoke
         env:
           PAGE_URL: ${{ needs.deploy.outputs.page_url }}
         run: |
           set -e
           url="${PAGE_URL%/}/"
           echo "Target: $url"
-
           for attempt in 1 2 3 4 5; do
             echo "--- attempt $attempt ---"
             code=$(curl -sS -o /tmp/page.html -w "%{http_code}" "$url" || true)
@@ -141,9 +142,7 @@ jobs:
             fi
             sleep 5
           done
-
           echo "Smoke failed after 5 attempts"
-          echo "----- last response -----"
           cat /tmp/page.html || true
           exit 1
 
@@ -155,7 +154,6 @@ jobs:
           url="${PAGE_URL%/}/badges/coverage.json"
           echo "Target: $url"
           curl -fsS "$url" | tee /tmp/coverage.json
-          # валидируем что это валидный JSON с полем message
           node -e '
             const fs = require("fs");
             const j = JSON.parse(fs.readFileSync("/tmp/coverage.json", "utf8"));
@@ -165,3 +163,57 @@ jobs:
             }
             console.log("Badge OK:", j.message, j.color);
           '
+
+  release:
+    needs: [test, build]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      packages: write
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Extract version
+        id: version
+        run: |
+          ver="${GITHUB_REF#refs/tags/v}"
+          echo "version=$ver" >> "$GITHUB_OUTPUT"
+          echo "Release version: $ver"
+
+      - name: Docker meta
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository }}
+          tags: |
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=raw,value=latest
+          labels: |
+            org.opencontainers.image.version=${{ steps.version.outputs.version }}
+            org.opencontainers.image.revision=${{ github.sha }}
+
+      - name: Login to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push Docker image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: Docker/Dockerfile
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          make_latest: true
+          body: |
+            ## Docker image
