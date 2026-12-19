@@ -71,7 +71,7 @@ Workflow `.github/workflows/deploy.yml` разделён на основную �
 
 - **Settings → Pages → Source**: `Deploy from a branch` → `gh-pages` → `/ (root)`.
 
-Первоначально деплой строился на `actions/upload-pages-artifact` + `actions/deploy-pages`. От этой схемы отказались в пользу `peaceiris/actions-gh-pages`, потому что `deploy-pages` не позволяет писать в подпапку из разных веток без пересборки обоих сайтов на каждый пуш. Переезд на `gh-pages` дал:
+Первоначально деплой строился на `actions/upload-pages-artifact` + `actions/deploy-pages`. От этой схемы отказались в пользу `peaceiris/actions-gh-pages`, потому что `deploy-pages` не позволяет писать в подпапку из разных веток без пересборки обоих сайтов на каждый пуш. Переезд на `gh-pages` позволил:
 
 - два независимых стенда на одном домене;
 - деплой `develop` без пересборки `main`;
