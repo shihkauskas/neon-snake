@@ -17,12 +17,10 @@ on:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: pages
+  cancel-in-progress: false
 
 jobs:
   test:
@@ -71,6 +69,8 @@ jobs:
     defaults:
       run:
         working-directory: app
+    env:
+      VITE_BASE_PATH: /neon-snake/
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v5
@@ -84,53 +84,40 @@ jobs:
         with:
           name: coverage-badge
           path: app/dist/badges
-      - name: Upload Pages artifact
-        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
-        uses: actions/upload-pages-artifact@v5
+      - name: Upload dist artifact
+        uses: actions/upload-artifact@v7
         with:
+          name: dist
           path: app/dist
 
-  deploy:
+  deploy-main:
     needs: build
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    outputs:
-      page_url: ${{ steps.url.outputs.page_url }}
+    permissions:
+      contents: write
     steps:
-      - name: Deploy to GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@v5
-        continue-on-error: true
-      - name: Wait for artifact indexing
-        if: steps.deployment.outcome == 'failure'
-        run: sleep 20
-      - name: Deploy to GitHub Pages (retry)
-        id: deployment_retry
-        if: steps.deployment.outcome == 'failure'
-        uses: actions/deploy-pages@v5
-      - name: Resolve page URL
-        id: url
-        run: |
-          if [ -n "${{ steps.deployment.outputs.page_url }}" ]; then
-            echo "page_url=${{ steps.deployment.outputs.page_url }}" >> "$GITHUB_OUTPUT"
-          else
-            echo "page_url=${{ steps.deployment_retry.outputs.page_url }}" >> "$GITHUB_OUTPUT"
-          fi
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v7
+        with:
+          name: dist
+          path: dist
+      - name: Deploy main to root of gh-pages
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: ./dist
+          keep_files: true
 
   smoke:
-    needs: [deploy, test]
+    needs: [deploy-main, test]
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
     runs-on: ubuntu-latest
     steps:
       - name: Smoke test Pages (retry up to 5 times)
-        env:
-          PAGE_URL: ${{ needs.deploy.outputs.page_url }}
         run: |
           set -e
-          url="${PAGE_URL%/}/"
+          url="https://shihkauskas.github.io/neon-snake/"
           echo "Target: $url"
           for attempt in 1 2 3 4 5; do
             echo "--- attempt $attempt ---"
@@ -147,11 +134,9 @@ jobs:
           exit 1
 
       - name: Smoke test coverage badge
-        env:
-          PAGE_URL: ${{ needs.deploy.outputs.page_url }}
         run: |
           set -e
-          url="${PAGE_URL%/}/badges/coverage.json"
+          url="https://shihkauskas.github.io/neon-snake/badges/coverage.json"
           echo "Target: $url"
           curl -fsS "$url" | tee /tmp/coverage.json
           node -e '
@@ -217,3 +202,5 @@ jobs:
           make_latest: true
           body: |
             ## Docker image
+            Docker image: ghcr.io/${{ github.repository }}:${{ steps.version.outputs.version }}
+            Tags: ${{ steps.meta.outputs.tags }}
