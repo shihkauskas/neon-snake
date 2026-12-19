@@ -214,3 +214,40 @@ button.readme-close:hover {
   color: #000;
   box-shadow: 0 0 16px #f0f;
 }
+.dpad {
+  display: grid;
+  grid-template-columns: repeat(3, 56px);
+  grid-template-rows: repeat(3, 56px);
+  gap: 8px;
+  justify-content: center;
+  margin: 12px auto 0;
+  touch-action: none;
+  user-select: none;
+}
+.dpad-btn {
+  appearance: none;
+  padding: 0;
+  font-family: inherit;
+  font-size: 20px;
+  line-height: 1;
+  color: #00ffff;
+  background: rgba(0, 255, 255, 0.08);
+  border: 1px solid rgba(0, 255, 255, 0.6);
+  border-radius: 12px;
+  box-shadow:
+    0 0 10px rgba(0, 255, 255, 0.25),
+    inset 0 0 10px rgba(0, 255, 255, 0.08);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.05s ease, background 0.15s ease;
+}
+
+.dpad-btn:active {
+  transform: scale(0.94);
+  background: rgba(0, 255, 255, 0.25);
+}
+
+.dpad-up    { grid-column: 2; grid-row: 1; }
+.dpad-left  { grid-column: 1; grid-row: 2; }
+.dpad-right { grid-column: 3; grid-row: 2; }
+.dpad-down  { grid-column: 2; grid-row: 3; }

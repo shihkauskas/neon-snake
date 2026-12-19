@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   GRID, CELL, BONUS_COLORS,
   type Point, type Dir, type Bonus,
@@ -29,6 +29,11 @@ export default function App() {
   const speedUntilRef = useRef(0);
   const wallpassUntilRef = useRef(0);
 
+  const handleDir = useCallback((nd: Dir) => {
+    if (isOppositeDir(nextDirRef.current, nd)) return;
+    nextDirRef.current = nd;
+  }, []);
+
   const reset = () => {
     snakeRef.current = [{ x: 10, y: 10 }];
     dirRef.current = 'right';
@@ -49,12 +54,11 @@ export default function App() {
       const nd = KEY_MAP[e.key];
       if (!nd) return;
       e.preventDefault();
-      if (isOppositeDir(nextDirRef.current, nd)) return;
-      nextDirRef.current = nd;
+      handleDir(nd);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, []);
+  }, [handleDir]);
 
   useEffect(() => {
     const interval = setInterval(() => {
@@ -250,6 +254,34 @@ export default function App() {
         {gameOver && <div className="over">GAME OVER</div>}
       </div>
       <button onClick={reset}>{running ? 'Restart' : gameOver ? 'Play again' : 'Start'}</button>
+
+      <div className="dpad" aria-label="Управление">
+        <button
+          type="button"
+          className="dpad-btn dpad-up"
+          onPointerDown={(e) => { e.preventDefault(); handleDir('up'); }}
+          aria-label="Вверх"
+        >▲</button>
+        <button
+          type="button"
+          className="dpad-btn dpad-left"
+          onPointerDown={(e) => { e.preventDefault(); handleDir('left'); }}
+          aria-label="Влево"
+        >◀</button>
+        <button
+          type="button"
+          className="dpad-btn dpad-right"
+          onPointerDown={(e) => { e.preventDefault(); handleDir('right'); }}
+          aria-label="Вправо"
+        >▶</button>
+        <button
+          type="button"
+          className="dpad-btn dpad-down"
+          onPointerDown={(e) => { e.preventDefault(); handleDir('down'); }}
+          aria-label="Вниз"
+        >▼</button>
+      </div>
+
       <div className="hint">
         WASD / ← ↑ → ↓ · ◆ slow ▲ fast ⬢ pass · build {import.meta.env.VITE_COMMIT_SHA ?? 'dev'}
       </div>
